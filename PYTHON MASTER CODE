@@ -1,0 +1,52 @@
+import serial
+import matplotlib.pyplot as plt
+import time
+from collections import deque
+
+# ====== CONFIGURATION ======
+PORT = 'COM6'       # change if needed
+BAUD = 115200
+MAX_POINTS = 100    # points shown on graph
+# ===========================
+
+ser = serial.Serial(PORT, BAUD, timeout=1)
+time.sleep(2)
+
+distance = deque(maxlen=MAX_POINTS)
+led = deque(maxlen=MAX_POINTS)
+servo = deque(maxlen=MAX_POINTS)
+
+plt.ion()
+fig, ax = plt.subplots()
+
+while True:
+    try:
+        line = ser.readline().decode().strip()
+        if not line:
+            continue
+
+        d, l, s = map(int, line.split())
+
+        distance.append(d)
+        led.append(l)
+        servo.append(s)
+
+        ax.clear()
+        ax.plot(distance, label="Distance (cm)")
+        ax.plot(led, label="LED State (0/1)")
+        ax.plot(servo, label="Servo Angle")
+
+        ax.set_ylim(0, 200)
+        ax.set_title("ESP32 Real-Time Data Visualization")
+        ax.set_xlabel("Samples")
+        ax.set_ylabel("Value")
+        ax.legend()
+        ax.grid(True)
+
+        plt.pause(0.05)
+
+    except KeyboardInterrupt:
+        print("Stopped by user")
+        break
+    except:
+        pass
