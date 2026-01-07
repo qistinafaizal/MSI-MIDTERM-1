@@ -1,0 +1,88 @@
+#include <WiFi.h>
+#include <esp_now.h>
+#include <ESP32Servo.h>
+
+#define LED_PIN 2
+#define SERVO_PIN 18
+
+int ledOutput = 0;
+Servo myServo;
+
+struct DataPacket {
+  uint8_t ledMode;    // 0=OFF, 1=SLOW, 2=FAST, 3=ON
+  uint8_t servoPos;   // 0–180
+};
+
+DataPacket data;
+
+unsigned long lastBlink = 0;
+bool ledState = false;
+
+// ✅ NEW ESP-NOW CALLBACK (ESP32 CORE v3)
+void onReceive(const esp_now_recv_info *info,
+               const uint8_t *incomingData,
+               int len) {
+  memcpy(&data, incomingData, sizeof(data));
+  myServo.write(data.servoPos);
+}
+
+void setup() {
+  Serial.begin(115200);
+
+  pinMode(LED_PIN, OUTPUT);
+
+  // Servo setup
+  myServo.setPeriodHertz(50);       // Standard servo frequency
+  myServo.attach(SERVO_PIN, 500, 2400);
+
+  WiFi.mode(WIFI_STA);
+
+  if (esp_now_init() != ESP_OK) {
+    Serial.println("ESP-NOW init failed");
+    return;
+  }
+
+  esp_now_register_recv_cb(onReceive);
+}
+
+void loop() {
+  unsigned long now = millis();
+
+  switch (data.ledMode) {
+  case 0:
+    ledOutput = 0;
+    digitalWrite(LED_PIN, LOW);
+    break;
+
+  case 1:
+    if (now - lastBlink > 600) {
+      ledState = !ledState;
+      digitalWrite(LED_PIN, ledState);
+      lastBlink = now;
+    }
+    ledOutput = ledState;
+    break;
+
+  case 2:
+    if (now - lastBlink > 200) {
+      ledState = !ledState;
+      digitalWrite(LED_PIN, ledState);
+      lastBlink = now;
+    }
+    ledOutput = ledState;
+    break;
+
+  case 3:
+    ledOutput = 1;
+    digitalWrite(LED_PIN, HIGH);
+    break;
+}
+
+  // ---- TASK 4 & 5: SERIAL PLOTTER OUTPUT ----
+  // Format: ledMode servoPos
+Serial.print(ledOutput);
+Serial.print(" ");
+Serial.println(data.servoPos);
+
+  delay(200);
+}
